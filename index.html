@@ -53,11 +53,10 @@ function calc(){
  const add=(id,k,p,note)=>{const o=Object.assign({id,k,note},p);P[id]=o;list.push(o);return o};
  const A=add('A','A',M(0,yTop(0)),'пятка: верх, на верхней кромке');
  const B=add('B','B',M(0,yTop(0)-W/ca),'низ вертикального реза А–В (на нижней кромке, доска идёт до пола)');
- const xK=((n)*R-up)/ta+hl-0; // верхняя кромка на высоте пола (n+1)R
- const K=add('K','K',M(hl+((n+1)*R-R-up)/ta,(n+1)*R),'верх: у перекрытия, на верхней кромке');
- const E=add('E','E',{u:K.u+ed/Math.tan(a),v:ed},'верх: конец горизонтального реза К–Е');
- const D=add('D','D',{u:E.u-(W-ed)*Math.tan(a),v:W},'верх: конец вертикального реза Е–D, нижняя кромка');
- const edges=[[K,E],[E,D],[D,B]];
+ const D0={u:M(hl+((n+1)*R-R-up)/ta,(n+1)*R).u+ed/Math.tan(a)-(W-ed)*Math.tan(a)};
+ const E=add('E','E',{u:D0.u+W*Math.tan(a),v:0},'верх: вертикальный рез Е–D, верхняя кромка (доска выше торчит целой)');
+ const D=add('D','D',{u:D0.u,v:W},'верх: вертикальный рез Е–D, нижняя кромка');
+ const edges=[[E,D],[D,B]];
  const hit=(p)=>{let best=1e9;const dir={u:ca,v:sa};
   edges.concat([[{u:-1e5,v:W},{u:1e5,v:W}]]).forEach(([s0,s1])=>{const ex=s1.u-s0.u,ey=s1.v-s0.v,den=dir.u*ey-dir.v*ex;if(Math.abs(den)<1e-9)return;
    const tt=((s0.u-p.u)*ey-(s0.v-p.v)*ex)/den,ss=((s0.u-p.u)*dir.v-(s0.v-p.v)*dir.u)/den;if(tt>1e-6&&ss>=-1e-9&&ss<=1+1e-9&&tt<best)best=tt});
@@ -75,7 +74,7 @@ function calc(){
   const Pp=add('P'+k,'P',{u:Fn.u+q*ca,v:Fn.v+q*sa},'паз '+k+': конец посадки ступени, верх');
   const Qq=add('Q'+k,'Q',{u:Gn.u+q*ca,v:Gn.v+q*sa},'паз '+k+': конец посадки ступени, низ');
   slots.push({k,F,G,H,J,P:Pp,Q:Qq,Fn});}
- return{L,W,R,T,n,t,pl,a,deg:a*180/Math.PI,P,list,slots,A,B,K,E,D,ca,sa};
+ return{L,W,R,T,n,t,pl,a,deg:a*180/Math.PI,P,list,slots,A,B,E,D,ca,sa};
 }
 const NS='http://www.w3.org/2000/svg';
 function mk(c,u0,u1,px,pts,opt){
@@ -108,21 +107,21 @@ function mk(c,u0,u1,px,pts,opt){
 let cur=0;
 function draw(){
  const c=calc(),{P,L,W,slots}=c;
- const out=['A','K','E','D','B'].map(k=>P[k].u+','+P[k].v).join(' ');
+ const out=['A','E','D','B'].map(k=>P[k].u+','+P[k].v).join(' ');
  const outline=`<polygon points="${out}" fill="#e8d9b0" stroke="#000" stroke-width="2"/>`;
  const sl=s=>`<polygon points="${[s.F,s.J,s.H,s.G].map(p=>p.u+','+p.v).join(' ')}" fill="#fff" stroke="#235" stroke-width="1.5"/><polygon points="${[s.F,s.P,s.Q,s.G].map(p=>p.u+','+p.v).join(' ')}" fill="#9bbbe8" stroke="#235" stroke-width="1.5" opacity=".85"/>`;
  const len=(p,q)=>Math.hypot(p.u-q.u,p.v-q.v);
  const cutLab=(p,q,txt,px)=>`<text x="${(p.u+q.u)/2}" y="${(p.v+q.v)/2}" font-size="${15/px}" font-weight="bold" fill="#00a" stroke="#fff" stroke-width="${4/px}" paint-order="stroke">${txt}</text>`;
- let w='';if(P.D.u>L||P.K.u>L)w='Не влезает по длине доски (нужно '+f(Math.max(P.K.u,P.E.u))+' мм).';
+ let w='';if(P.E.u>L)w='Не влезает по длине доски (нужно '+f(P.E.u)+' мм).';
  $('warn').textContent=w;
- $('info').innerHTML=`<b>Узел: открытые пазы.</b> Паз ${c.t} мм шириной идёт вдоль ступени (угол ${f(c.deg)}° к кромке) и <b>выходит открытым концом на нижнюю кромку</b> (у последнего — в торец), как на фото нижнего марша. Ступень лежит в пазе (синее — её посадка ~${f(c.pl)} мм, белое — свободный выход паза). Чтобы вынуть: ступень выдвигается по пазу к нижней кромке до выхода из паза, остальные не трогаются. Резы: А–В вертикально <b>${f(len(P.A,P.B))}</b>, Е–К <b>${f(len(P.E,P.K))}</b>, D–Е <b>${f(len(P.D,P.E))}</b> мм. Запас доски после Е: ${f(L-P.E.u)} мм. Подъём ${c.R} и проступь ${c.T} — как у нижнего марша, везде одинаковые; шаг паз–паз по доске ${(c.T/c.ca).toFixed(1).replace('.',',')} мм, на чертеже каждая точка считается от нуля (n×шаг), округляется только итог. Над носом (точка F) до верхней кромки — ${f(c.P.F1.v)} мм (на фото нижнего марша 65,5).`;
+ $('info').innerHTML=`<b>Узел: открытые пазы.</b> Паз ${c.t} мм шириной идёт вдоль ступени (угол ${f(c.deg)}° к кромке) и <b>выходит открытым концом на нижнюю кромку</b> (у последнего — в торец), как на фото нижнего марша. Ступень лежит в пазе (синее — её посадка ~${f(c.pl)} мм, белое — свободный выход паза). Чтобы вынуть: ступень выдвигается по пазу к нижней кромке до выхода из паза, остальные не трогаются. Резы: А–В вертикально <b>${f(len(P.A,P.B))}</b>, D–Е <b>${f(len(P.D,P.E))}</b> мм. Запас доски после Е: ${f(L-P.E.u)} мм. Подъём ${c.R} и проступь ${c.T} — как у нижнего марша, везде одинаковые; шаг паз–паз по доске ${(c.T/c.ca).toFixed(1).replace('.',',')} мм, на чертеже каждая точка считается от нуля (n×шаг), округляется только итог. Над носом (точка F) до верхней кромки — ${f(c.P.F1.v)} мм (на фото нижнего марша 65,5).`;
  const px=Math.max(0.3,Math.min(1.2,(window.innerWidth-120)/L));
  let shapes=outline;slots.forEach(s=>{shapes+=sl(s)+`<text x="${s.F.u+12/px*0.0+(s.J.u-s.F.u)*0.4}" y="${s.F.v+(s.J.v-s.F.v)*0.4-8/px}" font-size="${18/px}" font-weight="bold">${s.k}</text>`});
  for(let i=0;i+1<slots.length;i++){const p=slots[i].Fn,q=slots[i+1].Fn,y=-14/px;shapes+=`<line x1="${p.u}" y1="${y}" x2="${q.u}" y2="${y}" stroke="#06c" stroke-width="${1.5/px}"/><text x="${(p.u+q.u)/2}" y="${y-4/px}" font-size="${14/px}" font-weight="bold" fill="#06c" text-anchor="middle">${f(q.u-p.u)}</text>`}
- shapes+=cutLab(P.A,P.B,f(len(P.A,P.B)),px)+cutLab(P.E,P.K,f(len(P.E,P.K)),px)+cutLab(P.D,P.E,f(len(P.D,P.E)),px);
- $('all').outerHTML=mk(c,0,L,px,['A','B','K','E','D'].map(k=>P[k]),{id:'all',tick:100,shapes,names:true,coords:true,nf:1.2}).replace('<svg ','<svg id="all" ');
+ shapes+=cutLab(P.A,P.B,f(len(P.A,P.B)),px)+cutLab(P.D,P.E,f(len(P.D,P.E)),px);
+ $('all').outerHTML=mk(c,0,L,px,['A','B','E','D'].map(k=>P[k]),{id:'all',tick:100,shapes,names:true,coords:true,nf:1.2}).replace('<svg ','<svg id="all" ');
  const frames=[{t:'Ступени 1–'+Math.min(4,c.n),sl:slots.slice(0,4),pts:[P.A,P.B],ex:cutLab(P.A,P.B,f(len(P.A,P.B)),0.4)}];
- if(c.n>4)frames.push({t:'Ступени 5–'+c.n,sl:slots.slice(4),pts:[P.K,P.E,P.D],ex:cutLab(P.E,P.K,f(len(P.E,P.K)),0.4)+cutLab(P.D,P.E,f(len(P.D,P.E)),0.4)});
+ if(c.n>4)frames.push({t:'Ступени 5–'+c.n,sl:slots.slice(4),pts:[P.E,P.D],ex:cutLab(P.D,P.E,f(len(P.D,P.E)),0.4)});
  const r50=(x,d)=>d<0?Math.floor(x/50)*50:Math.ceil(x/50)*50;
  let nav='',fr='';
  frames.forEach((q,i)=>{const pts=q.pts.slice();let us=pts.map(p=>p.u);
