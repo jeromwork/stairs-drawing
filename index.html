@@ -21,7 +21,7 @@ td,th{border:1px solid #333;padding:4px 10px;text-align:right}td:nth-child(2),th
 @media print{@page{size:A3 landscape;margin:8mm}.form,button,.noprint{display:none}.w{overflow:visible;border:0}svg{max-width:100%;height:auto}}
 </style></head><body>
 <h1 style="font-size:19px">Верхний марш: тетива с пазами (мм)</h1>
-<div id="warn"></div>
+<div id="warn"></div><div id="sv" style="font-size:20px;font-weight:bold;margin:6px 0"></div>
 <div class="noprint" style="font-size:14px">Точка 0 — левый верхний угол доски (сторона пола). Синие подписи сверху — «вдоль» от 0, коричневые справа — «вниз» от верхней кромки, целые мм. Лист листается кнопками.</div>
 <div class="noprint" id="nav"></div><div id="frames"></div>
 <div class="noprint"><button onclick="window.print()">Печать всех кадров</button></div>
@@ -33,10 +33,10 @@ td,th{border:1px solid #333;padding:4px 10px;text-align:right}td:nth-child(2),th
 <label>Число пазов (ступеней)<input id="n" type="number" value="7"></label>
 <label>Толщина паза (ступени)<input id="t" type="number" value="40"></label>
 <label>Нос от верхней кромки<input id="up" type="number" value="80"></label>
-<label>Пятка перед 1-м носом<input id="hl" type="number" value="80"></label>
+<label>Нос 1-й ступени от реза (минус = за резом, свес)<input id="hl" type="number" value="-42.9"></label>
 <label>Посадка ступени в пазе (оценка по фото)<input id="pl" type="number" value="300"></label>
 <label>Точка E от верхней кромки<input id="ed" type="number" value="100"></label>
-<label>Левый запас (точка B от 0)<input id="mg" type="number" value="20"></label>
+<label>Левый запас (точка B от 0)<input id="mg" type="number" value="64"></label>
 </div>
 </details>
 <details><summary style="font-size:18px;margin:10px 0">Пояснение и заготовка целиком</summary><div id="info"></div><div class="w"><svg id="all"></svg></div></details>
@@ -52,28 +52,30 @@ function calc(){
  const P={},list=[];
  const add=(id,k,p,note)=>{const o=Object.assign({id,k,note},p);P[id]=o;list.push(o);return o};
  const A=add('A','A',M(0,yTop(0)),'пятка: верх, на верхней кромке');
- const B=add('B','B',M(0,0),'пятка: угол, вертикальный рез А–В');
- const C=add('C','C',{u:B.u+(W-B.v)/sa*ca,v:W},'пятка: конец реза В–С (по полу) на нижней кромке');
+ const B=add('B','B',M(0,yTop(0)-W/ca),'низ вертикального реза А–В (на нижней кромке, доска идёт до пола)');
  const xK=((n)*R-up)/ta+hl-0; // верхняя кромка на высоте пола (n+1)R
  const K=add('K','K',M(hl+((n+1)*R-R-up)/ta,(n+1)*R),'верх: у перекрытия, на верхней кромке');
  const E=add('E','E',{u:K.u+ed/Math.tan(a),v:ed},'верх: конец горизонтального реза К–Е');
  const D=add('D','D',{u:E.u-(W-ed)*Math.tan(a),v:W},'верх: конец вертикального реза Е–D, нижняя кромка');
- const edges=[[K,E],[E,D],[D,C]];
+ const edges=[[K,E],[E,D],[D,B]];
  const hit=(p)=>{let best=1e9;const dir={u:ca,v:sa};
   edges.concat([[{u:-1e5,v:W},{u:1e5,v:W}]]).forEach(([s0,s1])=>{const ex=s1.u-s0.u,ey=s1.v-s0.v,den=dir.u*ey-dir.v*ex;if(Math.abs(den)<1e-9)return;
    const tt=((s0.u-p.u)*ey-(s0.v-p.v)*ex)/den,ss=((s0.u-p.u)*dir.v-(s0.v-p.v)*dir.u)/den;if(tt>1e-6&&ss>=-1e-9&&ss<=1+1e-9&&tt<best)best=tt});
   return{u:p.u+best*ca,v:p.v+best*sa,len:best}};
  const slots=[];
+ const clip=p=>{if(p.u>=A.u+(B.u-A.u)*(p.v-A.v)/(B.v-A.v)-1e-9)return p;
+  const ex=B.u-A.u,ey=B.v-A.v,den=ca*ey-sa*ex,s0=((A.u-p.u)*ey-(A.v-p.v)*ex)/den;return{u:p.u+s0*ca,v:p.v+s0*sa}};
  for(let k=1;k<=n;k++){const x=hl+(k-1)*T,y=k*R;
-  const F=add('F'+k,'F',M(x,y),'паз '+k+': верхний угол начала (нос ступени)');
-  const G=add('G'+k,'G',M(x,y-t),'паз '+k+': нижний угол начала');
+  const Fn=M(x,y),Gn=M(x,y-t);
+  const F=add('F'+k,'F',clip(Fn),'паз '+k+': верхний угол начала'+(x<0?' (на вертикальном резе А–В)':' (нос ступени)'));
+  const G=add('G'+k,'G',clip(Gn),'паз '+k+': нижний угол начала'+(x<0?' (на вертикальном резе А–В)':''));
   const J=add('J'+k,'J',hit(F),'паз '+k+': выход верхней линии паза (на кромке/торце)');
   const H=add('H'+k,'H',hit(G),'паз '+k+': выход нижней линии паза');
   const q=Math.min(pl,J.len,H.len);
-  const Pp=add('P'+k,'P',{u:F.u+q*ca,v:F.v+q*sa},'паз '+k+': конец посадки ступени, верх');
-  const Qq=add('Q'+k,'Q',{u:G.u+q*ca,v:G.v+q*sa},'паз '+k+': конец посадки ступени, низ');
-  slots.push({k,F,G,H,J,P:Pp,Q:Qq});}
- return{L,W,R,T,n,t,pl,a,deg:a*180/Math.PI,P,list,slots,A,B,C,K,E,D,ca,sa};
+  const Pp=add('P'+k,'P',{u:Fn.u+q*ca,v:Fn.v+q*sa},'паз '+k+': конец посадки ступени, верх');
+  const Qq=add('Q'+k,'Q',{u:Gn.u+q*ca,v:Gn.v+q*sa},'паз '+k+': конец посадки ступени, низ');
+  slots.push({k,F,G,H,J,P:Pp,Q:Qq,Fn});}
+ return{L,W,R,T,n,t,pl,a,deg:a*180/Math.PI,P,list,slots,A,B,K,E,D,ca,sa};
 }
 const NS='http://www.w3.org/2000/svg';
 function mk(c,u0,u1,px,pts,opt){
@@ -106,20 +108,20 @@ function mk(c,u0,u1,px,pts,opt){
 let cur=0;
 function draw(){
  const c=calc(),{P,L,W,slots}=c;
- const out=['A','K','E','D','C','B'].map(k=>P[k].u+','+P[k].v).join(' ');
+ const out=['A','K','E','D','B'].map(k=>P[k].u+','+P[k].v).join(' ');
  const outline=`<polygon points="${out}" fill="#e8d9b0" stroke="#000" stroke-width="2"/>`;
  const sl=s=>`<polygon points="${[s.F,s.J,s.H,s.G].map(p=>p.u+','+p.v).join(' ')}" fill="#fff" stroke="#235" stroke-width="1.5"/><polygon points="${[s.F,s.P,s.Q,s.G].map(p=>p.u+','+p.v).join(' ')}" fill="#9bbbe8" stroke="#235" stroke-width="1.5" opacity=".85"/>`;
  const len=(p,q)=>Math.hypot(p.u-q.u,p.v-q.v);
  const cutLab=(p,q,txt,px)=>`<text x="${(p.u+q.u)/2}" y="${(p.v+q.v)/2}" font-size="${15/px}" font-weight="bold" fill="#00a" stroke="#fff" stroke-width="${4/px}" paint-order="stroke">${txt}</text>`;
  let w='';if(P.D.u>L||P.K.u>L)w='Не влезает по длине доски (нужно '+f(Math.max(P.K.u,P.E.u))+' мм).';
  $('warn').textContent=w;
- $('info').innerHTML=`<b>Узел: открытые пазы.</b> Паз ${c.t} мм шириной идёт вдоль ступени (угол ${f(c.deg)}° к кромке) и <b>выходит открытым концом на нижнюю кромку</b> (у последнего — в торец), как на фото нижнего марша. Ступень лежит в пазе (синее — её посадка ~${f(c.pl)} мм, белое — свободный выход паза). Чтобы вынуть: ступень выдвигается по пазу к нижней кромке до выхода из паза, остальные не трогаются. Резы: А–В вертикально <b>${f(len(P.A,P.B))}</b>, В–С по полу <b>${f(len(P.B,P.C))}</b>, Е–К <b>${f(len(P.E,P.K))}</b>, D–Е <b>${f(len(P.D,P.E))}</b> мм. Запас доски после Е: ${f(L-P.E.u)} мм. Подъём ${c.R} и проступь ${c.T} — как у нижнего марша, везде одинаковые; шаг паз–паз по доске ${(c.T/c.ca).toFixed(1).replace('.',',')} мм, на чертеже каждая точка считается от нуля (n×шаг), округляется только итог. Над носом (точка F) до верхней кромки — ${f(c.P.F1.v)} мм (на фото нижнего марша 65,5).`;
+ $('info').innerHTML=`<b>Узел: открытые пазы.</b> Паз ${c.t} мм шириной идёт вдоль ступени (угол ${f(c.deg)}° к кромке) и <b>выходит открытым концом на нижнюю кромку</b> (у последнего — в торец), как на фото нижнего марша. Ступень лежит в пазе (синее — её посадка ~${f(c.pl)} мм, белое — свободный выход паза). Чтобы вынуть: ступень выдвигается по пазу к нижней кромке до выхода из паза, остальные не трогаются. Резы: А–В вертикально <b>${f(len(P.A,P.B))}</b>, Е–К <b>${f(len(P.E,P.K))}</b>, D–Е <b>${f(len(P.D,P.E))}</b> мм. Запас доски после Е: ${f(L-P.E.u)} мм. Подъём ${c.R} и проступь ${c.T} — как у нижнего марша, везде одинаковые; шаг паз–паз по доске ${(c.T/c.ca).toFixed(1).replace('.',',')} мм, на чертеже каждая точка считается от нуля (n×шаг), округляется только итог. Над носом (точка F) до верхней кромки — ${f(c.P.F1.v)} мм (на фото нижнего марша 65,5).`;
  const px=Math.max(0.3,Math.min(1.2,(window.innerWidth-120)/L));
  let shapes=outline;slots.forEach(s=>{shapes+=sl(s)+`<text x="${s.F.u+12/px*0.0+(s.J.u-s.F.u)*0.4}" y="${s.F.v+(s.J.v-s.F.v)*0.4-8/px}" font-size="${18/px}" font-weight="bold">${s.k}</text>`});
- for(let i=0;i+1<slots.length;i++){const p=slots[i].F,q=slots[i+1].F,y=-14/px;shapes+=`<line x1="${p.u}" y1="${y}" x2="${q.u}" y2="${y}" stroke="#06c" stroke-width="${1.5/px}"/><text x="${(p.u+q.u)/2}" y="${y-4/px}" font-size="${14/px}" font-weight="bold" fill="#06c" text-anchor="middle">${f(q.u-p.u)}</text>`}
- shapes+=cutLab(P.A,P.B,f(len(P.A,P.B)),px)+cutLab(P.B,P.C,f(len(P.B,P.C)),px)+cutLab(P.E,P.K,f(len(P.E,P.K)),px)+cutLab(P.D,P.E,f(len(P.D,P.E)),px);
- $('all').outerHTML=mk(c,0,L,px,['A','B','C','K','E','D'].map(k=>P[k]),{id:'all',tick:100,shapes,names:true,coords:true,nf:1.2}).replace('<svg ','<svg id="all" ');
- const frames=[{t:'Ступени 1–'+Math.min(4,c.n),sl:slots.slice(0,4),pts:[P.A,P.B,P.C],ex:cutLab(P.A,P.B,f(len(P.A,P.B)),0.4)+cutLab(P.B,P.C,f(len(P.B,P.C)),0.4)}];
+ for(let i=0;i+1<slots.length;i++){const p=slots[i].Fn,q=slots[i+1].Fn,y=-14/px;shapes+=`<line x1="${p.u}" y1="${y}" x2="${q.u}" y2="${y}" stroke="#06c" stroke-width="${1.5/px}"/><text x="${(p.u+q.u)/2}" y="${y-4/px}" font-size="${14/px}" font-weight="bold" fill="#06c" text-anchor="middle">${f(q.u-p.u)}</text>`}
+ shapes+=cutLab(P.A,P.B,f(len(P.A,P.B)),px)+cutLab(P.E,P.K,f(len(P.E,P.K)),px)+cutLab(P.D,P.E,f(len(P.D,P.E)),px);
+ $('all').outerHTML=mk(c,0,L,px,['A','B','K','E','D'].map(k=>P[k]),{id:'all',tick:100,shapes,names:true,coords:true,nf:1.2}).replace('<svg ','<svg id="all" ');
+ const frames=[{t:'Ступени 1–'+Math.min(4,c.n),sl:slots.slice(0,4),pts:[P.A,P.B],ex:cutLab(P.A,P.B,f(len(P.A,P.B)),0.4)}];
  if(c.n>4)frames.push({t:'Ступени 5–'+c.n,sl:slots.slice(4),pts:[P.K,P.E,P.D],ex:cutLab(P.E,P.K,f(len(P.E,P.K)),0.4)+cutLab(P.D,P.E,f(len(P.D,P.E)),0.4)});
  const r50=(x,d)=>d<0?Math.floor(x/50)*50:Math.ceil(x/50)*50;
  let nav='',fr='';
@@ -132,7 +134,7 @@ function draw(){
   sh+=q.ex.replace(/font-size="[^"]*"/g,'font-size="'+(14/p2)+'"').replace(/stroke-width="[^"]*"/,'stroke-width="'+(4/p2)+'"');
   fr+=`<div class="fr${i==cur?' on':''}" id="fr${i}"><h2>${q.t}</h2>`+mk(c,u0,u1,p2,pts,{id:'f'+i,guides:true,compact:true,tick:p2<0.5?200:100,shapes:sh,names:true,nf:1})+'</div>';
   nav+=`<button class="${i==cur?'on':''}" onclick="cur=${i};draw()">${i?'':'‹ '}${q.t}${i?' ›':''}</button>`;});
- $('nav').innerHTML=nav;$('frames').innerHTML=fr;
+ $('sv').textContent='Свес = '+f(c.pl-c.T)+' мм (щит '+f(c.pl)+' − проступь '+f(c.T)+'); ступеней '+c.n+'; нижний рез А–В: '+f(c.A.u)+'/'+f(c.B.u)+' мм от 0; верхний рез Е–D: '+f(c.E.u)+'/'+f(c.D.u)+' мм от 0';$('nav').innerHTML=nav;$('frames').innerHTML=fr;
  let tb='<tr><th>Точка</th><th>Что</th><th>вдоль от 0, мм</th><th>вниз от кромки, мм</th></tr>';
  c.list.forEach(p=>tb+=`<tr><td><b>${p.k}${/\d/.test(p.id)?p.id.slice(1):''}</b></td><td>${p.note}</td><td>${f(p.u)}</td><td>${f(p.v)}</td></tr>`);
  $('tb').innerHTML=tb;
